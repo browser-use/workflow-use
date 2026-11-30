@@ -17,7 +17,7 @@ dependencies = [
     # own pins satisfy the security floors below. Vulnerable releases fail closed.
     "browser-use>=0.13.8,<0.14",
     "fastapi==0.139.2",
-    "fastmcp==3.4.0",
+    "fastmcp==3.4.10",
     # starlette is transitive (via fastapi/fastmcp) but pinned directly so the
     # security floor lands in the published wheel's Requires-Dist, not just the
     # uv lockfile. Clears CVE-2025-62727 (<= 0.49.0) / CVE-2026-48818 (< 1.1.0)
@@ -31,12 +31,12 @@ dependencies = [
     "pyyaml==6.0.3",
     # Security floors are direct dependencies so they are included in the
     # published wheel's Requires-Dist metadata, not only the local uv lockfile.
-    "authlib>=1.6.9",
+    "authlib>=1.9.1",
     "urllib3>=2.7.0",
-    "pyasn1>=0.6.3",
+    "pyasn1>=0.6.5",
     "protobuf>=6.33.5,<7",
     "cryptography>=50.0.0",
-    "soupsieve>=2.8.4",
+    "soupsieve>=2.10.0",
     "idna>=3.15",
     "httplib2>=0.32.0",
     "pygments>=2.20.0",
@@ -58,13 +58,15 @@ dev-dependencies = [
 # release that satisfies the direct security floors above.
 override-dependencies = [
     # CVE-2026-52869 / CVE-2026-52870 / CVE-2026-59950 (< 1.28.1)
-    "mcp>=1.28.1,<2",
+    "mcp>=1.30.0,<2",
     # PYSEC-2026-2132 (< 8.3.3)
     "click>=8.3.3,<9",
     # CVE-2026-48155 / CVE-2026-48156 / CVE-2026-48735 / CVE-2026-49460 /
     # CVE-2026-49461 / CVE-2026-54530 / CVE-2026-54531 / CVE-2026-54651 /
     # CVE-2026-59937 / CVE-2026-59938 / GHSA-jm82-fx9c-mx94
-    "pypdf>=6.15.0,<7",
+    "pypdf>=6.21.4,<7",
+    "aiohttp>=3.14.4",
+    "anyio>=4.14.2",
 ]
 
 [tool.codespell]
