@@ -40,7 +40,7 @@
     "eslint-plugin-react-hooks": "4.6.2",
     "eslint-plugin-react-refresh": "0.4.24",
     "tw-animate-css": "1.3.4",
-    "typescript": "5.8.3",
+    "typescript": "7.0.2",
     "wxt": "0.21.4"
   },
   "overrides": {
