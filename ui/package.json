@@ -13,13 +13,13 @@
     "postinstall": "test -n \"$NOYARNPOSTINSTALL\" || npm run type-gen"
   },
   "dependencies": {
-    "@tailwindcss/vite": "4.1.7",
+    "@tailwindcss/vite": "4.3.5",
     "@xyflow/react": "12.6.4",
-    "openapi-fetch": "0.14.0",
-    "openapi-react-query": "0.5.0",
+    "openapi-fetch": "0.17.0",
+    "openapi-react-query": "0.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "tailwindcss": "4.1.7",
+    "tailwindcss": "4.3.5",
     "zod": "3.24.4"
   },
   "devDependencies": {
@@ -31,8 +31,8 @@
     "@vitejs/plugin-react": "4.4.1",
     "eslint": "8.57.1",
     "eslint-plugin-react-hooks": "4.6.2",
-    "eslint-plugin-react-refresh": "0.4.20",
-    "openapi-typescript": "7.8.0",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "openapi-typescript": "7.13.0",
     "typescript": "5.8.3",
     "vite": "6.4.6"
   },
