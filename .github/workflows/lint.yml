@@ -15,7 +15,7 @@ jobs:
       run:
         working-directory: workflows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -37,7 +37,7 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -82,7 +82,7 @@ jobs:
       run:
         working-directory: extension
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -109,7 +109,7 @@ jobs:
   #     run:
   #       working-directory: workflows
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v7
   #
   #     - name: Set up Python
   #       uses: actions/setup-python@v5
@@ -131,7 +131,7 @@ jobs:
   #     run:
   #       working-directory: ui
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v7
   #
   #     - name: Setup Node.js
   #       uses: actions/setup-node@v4
@@ -152,7 +152,7 @@ jobs:
   #     run:
   #       working-directory: extension
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v7
   #
   #     - name: Setup Node.js
   #       uses: actions/setup-node@v4

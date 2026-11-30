@@ -25,7 +25,7 @@ jobs:
       run:
         working-directory: workflows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create pre-release tag
         run: |
           git fetch --tags
@@ -45,7 +45,7 @@ jobs:
       run:
         working-directory: workflows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }} # Checkout the release tag commit
       - name: Set up Python
