@@ -26,7 +26,7 @@ dependencies = [
     "typer==0.16.0",
     "uvicorn==0.35.0",
     "faiss-cpu==1.13.2",
-    "pandas==2.3.0",
+    "pandas==3.1.1",
     "markdownify==1.2.2",
     "pyyaml==6.0.3",
     # Security floors are direct dependencies so they are included in the
