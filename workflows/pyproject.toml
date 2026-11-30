@@ -1,6 +1,6 @@
 [project]
 name = "workflow-use"
-version = "0.2.11"
+version = "0.2.12"
 authors = [{ name = "Gregor Zunic" }]
 description = "Create, edit, run deterministic workflows"
 readme = "README.md"
@@ -13,7 +13,8 @@ classifiers = [
 
 dependencies = [
     "aiofiles>=24.1.0",
-    "browser-use>=0.9.4",
+    # workflow_use imports names that browser-use 1.0 removed.
+    "browser-use>=0.9.4,<1.0",
     "fastapi>=0.115.12",
     "fastmcp>=2.3.4",
     "typer>=0.15.3",
