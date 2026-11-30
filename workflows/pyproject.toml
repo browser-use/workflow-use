@@ -62,6 +62,7 @@ override-dependencies = [
     "mcp>=1.30.0,<2",
     # PYSEC-2026-2132 (< 8.3.3)
     "click>=8.3.3,<9",
+    # 43 open Pillow advisories, the first patched version is 13.0.0
     "pillow>=13.0.0",
     # CVE-2026-48155 / CVE-2026-48156 / CVE-2026-48735 / CVE-2026-49460 /
     # CVE-2026-49461 / CVE-2026-54530 / CVE-2026-54531 / CVE-2026-54651 /
