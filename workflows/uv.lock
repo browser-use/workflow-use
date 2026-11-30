@@ -4863,7 +4863,7 @@ wheels = [
 
 [[package]]
 name = "workflow-use"
-version = "0.2.11"
+version = "0.2.12"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -4887,7 +4887,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiofiles", specifier = ">=24.1.0" },
-    { name = "browser-use", specifier = ">=0.9.4" },
+    { name = "browser-use", specifier = ">=0.9.4,<1.0" },
     { name = "faiss-cpu", specifier = "==1.10.0" },
     { name = "fastapi", specifier = ">=0.115.12" },
     { name = "fastmcp", specifier = ">=2.3.4" },
