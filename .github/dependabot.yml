@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: "uv"
     directory: "/workflows"
+    versioning-strategy: "increase-if-necessary"
     schedule:
       interval: "weekly"
     ignore:
