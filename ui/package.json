@@ -13,27 +13,27 @@
     "postinstall": "test -n \"$NOYARNPOSTINSTALL\" || npm run type-gen"
   },
   "dependencies": {
-    "@tailwindcss/vite": "4.1.7",
-    "@xyflow/react": "12.6.4",
-    "openapi-fetch": "0.14.0",
-    "openapi-react-query": "0.5.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@xyflow/react": "12.12.1",
+    "openapi-fetch": "0.17.0",
+    "openapi-react-query": "0.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "tailwindcss": "4.1.7",
-    "zod": "4.6.6"
+    "tailwindcss": "4.3.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "22.15.19",
+    "@types/node": "22.20.7",
     "@types/react": "18.3.21",
     "@types/react-dom": "18.3.7",
     "@typescript-eslint/eslint-plugin": "6.21.0",
     "@typescript-eslint/parser": "6.21.0",
-    "@vitejs/plugin-react": "4.4.1",
+    "@vitejs/plugin-react": "4.7.0",
     "eslint": "8.57.1",
     "eslint-plugin-react-hooks": "4.6.2",
-    "eslint-plugin-react-refresh": "0.4.20",
-    "openapi-typescript": "7.8.0",
-    "typescript": "5.8.3",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
     "vite": "6.4.6"
   },
   "overrides": {
