@@ -65,7 +65,9 @@ override-dependencies = [
     # CVE-2026-49461 / CVE-2026-54530 / CVE-2026-54531 / CVE-2026-54651 /
     # CVE-2026-59937 / CVE-2026-59938 / GHSA-jm82-fx9c-mx94
     "pypdf>=6.21.4,<7",
+    # 17 open aiohttp advisories, the first patched version is 3.14.4
     "aiohttp>=3.14.4",
+    # CVE-2026-64847 / CVE-2026-63374 (< 4.14.2)
     "anyio>=4.14.2",
 ]
 
