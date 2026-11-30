@@ -17,14 +17,14 @@
     "@xyflow/react": "12.6.4",
     "openapi-fetch": "0.14.0",
     "openapi-react-query": "0.5.0",
-    "react": "18.3.1",
+    "react": "19.3.1",
     "react-dom": "18.3.1",
     "tailwindcss": "4.1.7",
     "zod": "3.24.4"
   },
   "devDependencies": {
     "@types/node": "22.15.19",
-    "@types/react": "18.3.21",
+    "@types/react": "19.3.3",
     "@types/react-dom": "18.3.7",
     "@typescript-eslint/eslint-plugin": "6.21.0",
     "@typescript-eslint/parser": "6.21.0",
