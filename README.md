@@ -8,7 +8,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/browser-use/workflow-use?style=social)](https://github.com/browser-use/workflow-use/stargazers)
 [![Discord](https://img.shields.io/discord/1303749220842340412?color=7289DA&label=Discord&logo=discord&logoColor=white)](https://link.browser-use.com/discord)
-[![Cloud](https://img.shields.io/badge/Cloud-☁️-blue)](https://cloud.browser-use.com)
+[![Cloud](https://img.shields.io/badge/Cloud-blue)](https://cloud.browser-use.com)
 [![Twitter Follow](https://img.shields.io/twitter/follow/Gregor?style=social)](https://x.com/gregpr07)
 [![Twitter Follow](https://img.shields.io/twitter/follow/Magnus?style=social)](https://x.com/mamagnus00)
 
@@ -108,6 +108,7 @@ loaded_workflow = storage_service.get_workflow(metadata.id)
 
 ```bash
 git clone https://github.com/browser-use/workflow-use
+cd workflow-use
 ```
 
 ## Build the extension
