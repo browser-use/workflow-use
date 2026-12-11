@@ -15,17 +15,19 @@ on:
     - cron: "0 17 * * FRI" # tag a pre-release on Github every Friday at 5 PM UTC
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   tag_pre_release:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # git push of the rc tag
     defaults:
       run:
         working-directory: workflows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Create pre-release tag
         run: |
           git fetch --tags
@@ -45,18 +47,20 @@ jobs:
       run:
         working-directory: workflows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.ref }} # Checkout the release tag commit
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       - run: uv run ruff check --no-fix --select PLE # check only for syntax errors
       - run: uv build
       # Use pip intentionally: unlike uv, it cannot apply this project's local
       # dependency overrides and therefore validates the published wheel graph.
       - name: Verify wheel dependencies resolve without uv overrides
         run: uvx --from pip pip install --dry-run --ignore-installed dist/*.whl
-      - run: uv publish --token ${{ secrets.PYPI_API_TOKEN }}
+      - run: uv publish --token "$PYPI_API_TOKEN"
+        env:
+          PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
