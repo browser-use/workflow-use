@@ -6,7 +6,14 @@ from browser_use.agent.views import ActionResult
 from browser_use.controller import Controller
 from browser_use.llm.base import BaseChatModel
 
-from workflow_use.controller.utils import get_best_element_handle, truncate_selector
+from workflow_use.controller.utils import (
+	click_element,
+	get_best_element_handle,
+	is_select_element,
+	press_element_key,
+	select_element_option,
+	truncate_selector,
+)
 from workflow_use.controller.views import (
 	ClickElementDeterministicAction,
 	InputTextDeterministicAction,
@@ -92,7 +99,7 @@ class WorkflowController(Controller):
 					params,
 					timeout_ms=DEFAULT_ACTION_TIMEOUT_MS,
 				)
-				await locator.click(force=True)
+				await click_element(locator)
 
 				msg = f'🖱️  Clicked element with CSS selector: {truncate_selector(selector_used)} (original: {truncate_selector(original_selector)})'
 				logger.info(msg)
@@ -125,8 +132,7 @@ class WorkflowController(Controller):
 				)
 
 				# Check if it's a SELECT element
-				is_select = await locator.evaluate('(el) => el.tagName === "SELECT"')
-				if is_select:
+				if await is_select_element(locator):
 					return ActionResult(
 						extracted_content='Ignored input into select element',
 						include_in_memory=True,
@@ -135,7 +141,7 @@ class WorkflowController(Controller):
 				# Add a small delay and click to ensure the element is focused
 				await locator.fill(params.value)
 				await asyncio.sleep(0.5)
-				await locator.click(force=True)
+				await click_element(locator)
 				await asyncio.sleep(0.5)
 
 				msg = f'⌨️  Input "{params.value}" into element with CSS selector: {truncate_selector(selector_used)} (original: {truncate_selector(original_selector)})'
@@ -164,7 +170,7 @@ class WorkflowController(Controller):
 					timeout_ms=DEFAULT_ACTION_TIMEOUT_MS,
 				)
 
-				await locator.select_option(label=params.selectedText)
+				await select_element_option(locator, params.selectedText)
 
 				msg = f'Selected option "{params.selectedText}" in dropdown {truncate_selector(selector_used)} (original: {truncate_selector(original_selector)})'
 				logger.info(msg)
@@ -187,7 +193,7 @@ class WorkflowController(Controller):
 			try:
 				locator, selector_used = await get_best_element_handle(page, params.cssSelector, params, timeout_ms=5000)
 
-				await locator.press(params.key)
+				await press_element_key(page, locator, params.key)
 
 				msg = f"🔑  Pressed key '{params.key}' on element with CSS selector: {truncate_selector(selector_used)} (original: {truncate_selector(original_selector)})"
 				logger.info(msg)

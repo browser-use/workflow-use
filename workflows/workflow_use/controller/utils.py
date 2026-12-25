@@ -1,5 +1,9 @@
+import asyncio
+import inspect
 import logging
 import re
+import time
+from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
@@ -7,6 +11,129 @@ logger = logging.getLogger(__name__)
 def truncate_selector(selector: str, max_length: int = 35) -> str:
 	"""Truncate a CSS selector to a maximum length, adding ellipsis if truncated."""
 	return selector if len(selector) <= max_length else f'{selector[:max_length]}...'
+
+
+_POLL_INTERVAL_S = 0.05
+
+
+async def wait_for_page_load(page, timeout_ms: int = 10000) -> None:
+	"""Wait for page readiness across Playwright and browser-use CDP Page objects."""
+	if hasattr(page, 'wait_for_load_state'):
+		await page.wait_for_load_state('networkidle', timeout=timeout_ms)
+		return
+
+	deadline = time.monotonic() + max(timeout_ms, 0) / 1000.0
+	while True:
+		try:
+			state = await page.evaluate('() => document.readyState')
+			if str(state).lower() == 'complete':
+				return
+		except Exception:
+			pass
+		if time.monotonic() >= deadline:
+			return
+		await asyncio.sleep(_POLL_INTERVAL_S)
+
+
+async def _is_element_visible(element) -> bool:
+	"""Return True if an element has a non-empty bounding box when supported."""
+	if not hasattr(element, 'get_bounding_box'):
+		return True
+	box = await element.get_bounding_box()
+	if box is None:
+		return False
+	return getattr(box, 'width', 0) > 0 and getattr(box, 'height', 0) > 0
+
+
+async def _resolve_cdp_element(page, selector: str, *, is_xpath: bool):
+	"""Resolve the first visible CDP Element matching *selector* (CSS or XPath)."""
+	if not is_xpath:
+		for element in await page.get_elements_by_css_selector(selector):
+			if await _is_element_visible(element):
+				return element
+		return None
+
+	marker = f'wf-{uuid4().hex}'
+	found = await page.evaluate(
+		'(xpath, marker) => {'
+		' const res = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);'
+		' const el = res.singleNodeValue;'
+		' if (!el || el.nodeType !== 1) return false;'
+		' el.setAttribute("data-wf-xpath-id", marker);'
+		' return true;'
+		'}',
+		selector,
+		marker,
+	)
+	if str(found).lower() != 'true':
+		return None
+	try:
+		for element in await page.get_elements_by_css_selector(f'[data-wf-xpath-id="{marker}"]'):
+			if await _is_element_visible(element):
+				return element
+		return None
+	finally:
+		try:
+			await page.evaluate(
+				'(marker) => {'
+				' const el = document.querySelector(`[data-wf-xpath-id="${marker}"]`);'
+				' if (el) el.removeAttribute("data-wf-xpath-id");'
+				'}',
+				marker,
+			)
+		except Exception:
+			pass
+
+
+async def _find_visible_element(page, selector: str, *, is_xpath: bool = False, timeout_ms: int = 100):
+	"""Find a visible element via Playwright locator or browser-use CDP Page API."""
+	if hasattr(page, 'locator'):
+		target = f'xpath={selector}' if is_xpath and not selector.startswith('xpath=') else selector
+		locator = page.locator(target)
+		await locator.wait_for(state='visible', timeout=timeout_ms)
+		return locator
+
+	deadline = time.monotonic() + max(timeout_ms, 0) / 1000.0
+	while True:
+		element = await _resolve_cdp_element(page, selector, is_xpath=is_xpath)
+		if element is not None:
+			return element
+		if time.monotonic() >= deadline:
+			raise TimeoutError(f'Timed out waiting for visible element: {selector}')
+		await asyncio.sleep(_POLL_INTERVAL_S)
+
+
+async def click_element(element) -> None:
+	"""Click an element using Playwright or CDP Element signatures."""
+	if 'force' in inspect.signature(element.click).parameters:
+		await element.click(force=True)
+	else:
+		await element.click()
+
+
+async def is_select_element(element) -> bool:
+	"""Return True when *element* represents an HTML <select> element."""
+	if hasattr(element, 'wait_for'):
+		return bool(await element.evaluate('(el) => el.tagName === "SELECT"'))
+	result = await element.evaluate('() => this.tagName === "SELECT"')
+	return result is True or str(result).lower() == 'true'
+
+
+async def select_element_option(element, value: str) -> None:
+	"""Select dropdown option across Playwright and CDP Elements."""
+	if 'label' in inspect.signature(element.select_option).parameters:
+		await element.select_option(label=value)
+	else:
+		await element.select_option(value)
+
+
+async def press_element_key(page, element, key: str) -> None:
+	"""Press *key* on *element*, falling back to focus + Page.press for CDP elements."""
+	if hasattr(element, 'press'):
+		await element.press(key)
+		return
+	await element.focus()
+	await page.press(key)
 
 
 async def get_best_element_handle(page, selector, params=None, timeout_ms=100):
@@ -22,8 +149,7 @@ async def get_best_element_handle(page, selector, params=None, timeout_ms=100):
 	for try_selector in selectors_to_try:
 		try:
 			logger.info(f'Trying selector: {truncate_selector(try_selector)}')
-			locator = page.locator(try_selector)
-			await locator.wait_for(state='visible', timeout=timeout_ms)
+			locator = await _find_visible_element(page, try_selector, is_xpath=False, timeout_ms=timeout_ms)
 			logger.info(f'Found element with selector: {truncate_selector(try_selector)}')
 			return locator, try_selector
 		except Exception as e:
@@ -39,8 +165,7 @@ async def get_best_element_handle(page, selector, params=None, timeout_ms=100):
 			for try_xpath in xpath_alternatives:
 				xpath_selector = f'xpath={try_xpath}'
 				logger.info(f'Trying XPath: {truncate_selector(xpath_selector)}')
-				locator = page.locator(xpath_selector)
-				await locator.wait_for(state='visible', timeout=timeout_ms)
+				locator = await _find_visible_element(page, try_xpath, is_xpath=True, timeout_ms=timeout_ms)
 				return locator, xpath_selector
 		except Exception as e:
 			logger.error(f'All XPaths failed with error: {e}')

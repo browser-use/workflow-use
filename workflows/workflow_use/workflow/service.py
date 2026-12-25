@@ -16,7 +16,7 @@ from browser_use.tools.views import NoParamsAction
 from pydantic import BaseModel, Field, create_model
 
 from workflow_use.controller.service import WorkflowController
-from workflow_use.controller.utils import get_best_element_handle
+from workflow_use.controller.utils import get_best_element_handle, wait_for_page_load
 from workflow_use.schema.views import (
 	AgenticWorkflowStep,
 	DeterministicWorkflowStep,
@@ -251,7 +251,7 @@ class Workflow:
 			try:
 				page = await self.browser.get_current_page()
 				# Wait for network to be idle (no more than 2 connections for at least 500ms)
-				await page.wait_for_load_state('networkidle', timeout=10000)
+				await wait_for_page_load(page, timeout_ms=10000)
 				logger.info(f'Page stabilized after {action_name} action')
 			except Exception as e:
 				# Don't fail if wait times out, just log and continue
