@@ -32,7 +32,8 @@ app = typer.Typer(
 )
 
 # Default LLM instance to None
-llm_instance: BaseChatModel
+llm_instance: BaseChatModel | None = None
+page_extraction_llm: BaseChatModel | None = None
 try:
 	llm_instance = ChatBrowserUse(model='bu-latest')
 	page_extraction_llm = ChatBrowserUse(model='bu-latest')
@@ -40,9 +41,11 @@ except Exception as e:
 	typer.secho(f'Error initializing LLM: {e}. Would you like to set your BROWSER_USE_API_KEY?', fg=typer.colors.RED)
 	set_browser_use_api_key = input('Set BROWSER_USE_API_KEY? (y/n): ')
 	if set_browser_use_api_key.lower() == 'y':
-		os.environ['BROWSER_USE_API_KEY'] = input('Enter your BROWSER_USE_API_KEY: ')
+		os.environ['BROWSER_USE_API_KEY'] = typer.prompt('Enter your BROWSER_USE_API_KEY', hide_input=True)
 		llm_instance = ChatBrowserUse(model='bu-latest')
 		page_extraction_llm = ChatBrowserUse(model='bu-latest')
+	else:
+		typer.secho('Skipping BROWSER_USE_API_KEY setup. LLM-dependent commands will not be available.', fg=typer.colors.YELLOW)
 
 builder_service = BuilderService(llm=llm_instance) if llm_instance else None
 # recorder_service = RecorderService() # Placeholder
