@@ -3,6 +3,7 @@ import inspect
 import logging
 import re
 import time
+from collections.abc import Mapping
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
@@ -14,15 +15,46 @@ def truncate_selector(selector: str, max_length: int = 35) -> str:
 
 
 _POLL_INTERVAL_S = 0.05
+_HAS_TEXT_RE = re.compile(r'^(.*?):has-text\((["\'])(.*)\2\)\s*$')
 
 
-async def wait_for_page_load(page, timeout_ms: int = 10000) -> None:
+async def capture_navigation_token(page) -> str | None:
+	"""Stamp the current CDP document with a token so post-action waits can detect navigation."""
+	if page is None or hasattr(page, 'wait_for_load_state'):
+		return None
+	token = uuid4().hex
+	await page.evaluate('(token) => { window.__wfNavToken = token; return token; }', token)
+	return token
+
+
+async def wait_for_page_load(
+	page,
+	timeout_ms: int = 10000,
+	*,
+	previous_nav_token: str | None = None,
+	navigation_start_timeout_ms: int = 300,
+) -> None:
 	"""Wait for page readiness across Playwright and browser-use CDP Page objects."""
 	if hasattr(page, 'wait_for_load_state'):
 		await page.wait_for_load_state('networkidle', timeout=timeout_ms)
 		return
 
 	deadline = time.monotonic() + max(timeout_ms, 0) / 1000.0
+	if previous_nav_token is not None:
+		nav_deadline = min(deadline, time.monotonic() + max(navigation_start_timeout_ms, 0) / 1000.0)
+		while time.monotonic() < nav_deadline:
+			try:
+				still_same = await page.evaluate(
+					'(token) => window.__wfNavToken === token && document.readyState === "complete"',
+					previous_nav_token,
+				)
+				if not (still_same is True or str(still_same).lower() == 'true'):
+					break
+			except Exception:
+				# Document context swapped during navigation
+				break
+			await asyncio.sleep(_POLL_INTERVAL_S)
+
 	while True:
 		try:
 			state = await page.evaluate('() => document.readyState')
@@ -31,7 +63,7 @@ async def wait_for_page_load(page, timeout_ms: int = 10000) -> None:
 		except Exception:
 			pass
 		if time.monotonic() >= deadline:
-			return
+			raise TimeoutError(f'Timed out waiting for page load after {timeout_ms}ms')
 		await asyncio.sleep(_POLL_INTERVAL_S)
 
 
@@ -42,29 +74,19 @@ async def _is_element_visible(element) -> bool:
 	box = await element.get_bounding_box()
 	if box is None:
 		return False
-	return getattr(box, 'width', 0) > 0 and getattr(box, 'height', 0) > 0
+	if isinstance(box, Mapping):
+		width = box.get('width', 0)
+		height = box.get('height', 0)
+	else:
+		width = getattr(box, 'width', 0)
+		height = getattr(box, 'height', 0)
+	return (width or 0) > 0 and (height or 0) > 0
 
 
-async def _resolve_cdp_element(page, selector: str, *, is_xpath: bool):
-	"""Resolve the first visible CDP Element matching *selector* (CSS or XPath)."""
-	if not is_xpath:
-		for element in await page.get_elements_by_css_selector(selector):
-			if await _is_element_visible(element):
-				return element
-		return None
-
+async def _resolve_marked_cdp_element(page, mark_script: str, *mark_args):
+	"""Run a JS marker script, return the first visible CDP Element matching it, and clean up."""
 	marker = f'wf-{uuid4().hex}'
-	found = await page.evaluate(
-		'(xpath, marker) => {'
-		' const res = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);'
-		' const el = res.singleNodeValue;'
-		' if (!el || el.nodeType !== 1) return false;'
-		' el.setAttribute("data-wf-xpath-id", marker);'
-		' return true;'
-		'}',
-		selector,
-		marker,
-	)
+	found = await page.evaluate(mark_script, *mark_args, marker)
 	if str(found).lower() != 'true':
 		return None
 	try:
@@ -76,13 +98,62 @@ async def _resolve_cdp_element(page, selector: str, *, is_xpath: bool):
 		try:
 			await page.evaluate(
 				'(marker) => {'
-				' const el = document.querySelector(`[data-wf-xpath-id="${marker}"]`);'
-				' if (el) el.removeAttribute("data-wf-xpath-id");'
+				" document.querySelectorAll('[data-wf-xpath-id=\"' + marker + '\"]').forEach("
+				'  (el) => el.removeAttribute("data-wf-xpath-id")'
+				' );'
 				'}',
 				marker,
 			)
 		except Exception:
 			pass
+
+
+async def _resolve_cdp_element(page, selector: str, *, is_xpath: bool):
+	"""Resolve the first visible CDP Element matching *selector* (CSS, :has-text, or XPath)."""
+	if is_xpath:
+		return await _resolve_marked_cdp_element(
+			page,
+			'(xpath, marker) => {'
+			' const res = document.evaluate(xpath, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);'
+			' let marked = false;'
+			' for (let i = 0; i < res.snapshotLength; i++) {'
+			'  const el = res.snapshotItem(i);'
+			'  if (el && el.nodeType === 1) {'
+			'   el.setAttribute("data-wf-xpath-id", marker);'
+			'   marked = true;'
+			'  }'
+			' }'
+			' return marked;'
+			'}',
+			selector,
+		)
+
+	has_text_match = _HAS_TEXT_RE.fullmatch(selector.strip())
+	if has_text_match:
+		base_css = has_text_match.group(1).strip() or '*'
+		target_text = has_text_match.group(3)
+		return await _resolve_marked_cdp_element(
+			page,
+			'(baseCss, targetText, marker) => {'
+			' let nodes;'
+			' try { nodes = document.querySelectorAll(baseCss); } catch (e) { return false; }'
+			' let marked = false;'
+			' for (const el of nodes) {'
+			'  if ((el.innerText || el.textContent || "").includes(targetText)) {'
+			'   el.setAttribute("data-wf-xpath-id", marker);'
+			'   marked = true;'
+			'  }'
+			' }'
+			' return marked;'
+			'}',
+			base_css,
+			target_text,
+		)
+
+	for element in await page.get_elements_by_css_selector(selector):
+		if await _is_element_visible(element):
+			return element
+	return None
 
 
 async def _find_visible_element(page, selector: str, *, is_xpath: bool = False, timeout_ms: int = 100):
