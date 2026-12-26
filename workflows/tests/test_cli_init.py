@@ -34,15 +34,20 @@ def _load_cli_with_failed_init(answer: str, api_key: str = ''):
 		patch.object(typer, 'prompt', side_effect=fake_prompt),
 	):
 		os.environ.pop('BROWSER_USE_API_KEY', None)
-		if 'cli' in sys.modules:
-			del sys.modules['cli']
-		cli_mod = importlib.import_module('cli')
+		previous_cli = sys.modules.pop('cli', None)
+		try:
+			cli_mod = importlib.import_module('cli')
+		finally:
+			sys.modules.pop('cli', None)
+			if previous_cli is not None:
+				sys.modules['cli'] = previous_cli
 	return cli_mod, calls, mock_input
 
 
 def test_cli_init_declined_leaves_llm_none():
 	"""Declining API key setup must not leave llm_instance/page_extraction_llm unbound."""
 	cli_mod, calls, _ = _load_cli_with_failed_init('n')
+	assert 'cli' not in sys.modules
 	assert cli_mod.llm_instance is None
 	assert cli_mod.page_extraction_llm is None
 	assert cli_mod.builder_service is None
