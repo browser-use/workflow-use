@@ -16,7 +16,7 @@ from browser_use.tools.views import NoParamsAction
 from pydantic import BaseModel, Field, create_model
 
 from workflow_use.controller.service import WorkflowController
-from workflow_use.controller.utils import get_best_element_handle
+from workflow_use.controller.utils import capture_navigation_token, get_best_element_handle, wait_for_page_load
 from workflow_use.schema.views import (
 	AgenticWorkflowStep,
 	DeterministicWorkflowStep,
@@ -240,18 +240,31 @@ class Workflow:
 		else:
 			action_model = ActionModel(**{action_name: params})
 
+		actions_requiring_wait = {'navigation', 'click', 'go_back', 'go_forward'}
+		pre_nav_token: str | None = None
+		if action_name in actions_requiring_wait:
+			try:
+				pre_page = await self.browser.get_current_page()
+				pre_nav_token = await capture_navigation_token(pre_page)
+			except Exception:
+				pre_nav_token = None
+
 		try:
 			result = await self.controller.act(action_model, self.browser, page_extraction_llm=self.page_extraction_llm)
 		except Exception as e:
 			raise RuntimeError(f"Deterministic action '{action_name}' failed: {str(e)}")
 
 		# Wait for page to stabilize after certain actions
-		actions_requiring_wait = {'navigation', 'click', 'go_back', 'go_forward'}
 		if action_name in actions_requiring_wait:
 			try:
 				page = await self.browser.get_current_page()
-				# Wait for network to be idle (no more than 2 connections for at least 500ms)
-				await page.wait_for_load_state('networkidle', timeout=10000)
+				# Wait for network to be idle (Playwright) or document transition/readyState (CDP)
+				await wait_for_page_load(
+					page,
+					timeout_ms=10000,
+					previous_nav_token=pre_nav_token,
+					navigation_start_timeout_ms=150 if action_name == 'click' else 300,
+				)
 				logger.info(f'Page stabilized after {action_name} action')
 			except Exception as e:
 				# Don't fail if wait times out, just log and continue
