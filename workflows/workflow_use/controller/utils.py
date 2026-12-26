@@ -135,11 +135,13 @@ async def _resolve_cdp_element(page, selector: str, *, is_xpath: bool):
 		return await _resolve_marked_cdp_element(
 			page,
 			'(baseCss, targetText, marker) => {'
+			' const norm = (s) => (s || "").replace(/\\s+/g, " ").trim().toLowerCase();'
+			' const needle = norm(targetText);'
 			' let nodes;'
 			' try { nodes = document.querySelectorAll(baseCss); } catch (e) { return false; }'
 			' let marked = false;'
 			' for (const el of nodes) {'
-			'  if ((el.innerText || el.textContent || "").includes(targetText)) {'
+			'  if (norm(el.innerText || el.textContent).includes(needle)) {'
 			'   el.setAttribute("data-wf-xpath-id", marker);'
 			'   marked = true;'
 			'  }'

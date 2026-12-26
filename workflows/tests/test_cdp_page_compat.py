@@ -56,18 +56,25 @@ def test_get_best_element_handle_has_text_fallback_avoids_raw_cdp_css():
 
 	page = AsyncMock(spec=CDPPage)
 	seen_selectors: list[str] = []
+	marked_by_id: dict[str, list] = {}
 
 	async def fake_eval(fn, *args):
 		if 'querySelectorAll(baseCss)' in fn:
 			assert args[0] == 'button'
 			assert args[1] == 'Save'
+			assert '.toLowerCase()' in fn
+			assert '\\s+' in fn
+			marked_by_id[args[2]] = [element]
 			return 'true'
+		if 'removeAttribute' in fn:
+			marked_by_id.pop(args[0], None)
 		return ''
 
 	async def fake_css(sel):
 		seen_selectors.append(sel)
-		if sel.startswith('[data-wf-xpath-id='):
-			return [element]
+		if sel.startswith('[data-wf-xpath-id="') and sel.endswith('"]'):
+			marker = sel.removeprefix('[data-wf-xpath-id="').removesuffix('"]')
+			return list(marked_by_id.get(marker, []))
 		return []
 
 	page.evaluate = AsyncMock(side_effect=fake_eval)
@@ -79,6 +86,7 @@ def test_get_best_element_handle_has_text_fallback_avoids_raw_cdp_css():
 	assert found is element
 	assert selector_used == "button:has-text('Save')"
 	assert all(':has-text' not in s for s in seen_selectors)
+	assert marked_by_id == {}
 
 
 def test_get_best_element_handle_xpath_selects_first_visible_match():
@@ -90,16 +98,22 @@ def test_get_best_element_handle_xpath_selects_first_visible_match():
 
 	page = AsyncMock(spec=CDPPage)
 	eval_scripts: list[str] = []
+	marked_by_id: dict[str, list] = {}
 
 	async def fake_eval(fn, *args):
 		eval_scripts.append(fn)
 		if 'document.evaluate' in fn:
+			assert args[0] == '//button[@id="submit"]'
+			marked_by_id[args[1]] = [hidden, visible]
 			return 'true'
+		if 'removeAttribute' in fn:
+			marked_by_id.pop(args[0], None)
 		return ''
 
 	async def fake_css(sel):
-		if sel.startswith('[data-wf-xpath-id='):
-			return [hidden, visible]
+		if sel.startswith('[data-wf-xpath-id="') and sel.endswith('"]'):
+			marker = sel.removeprefix('[data-wf-xpath-id="').removesuffix('"]')
+			return list(marked_by_id.get(marker, []))
 		return []
 
 	page.evaluate = AsyncMock(side_effect=fake_eval)
@@ -112,6 +126,7 @@ def test_get_best_element_handle_xpath_selects_first_visible_match():
 	assert selector_used == 'xpath=//button[@id="submit"]'
 	assert any('ORDERED_NODE_SNAPSHOT_TYPE' in s for s in eval_scripts)
 	assert any('removeAttribute' in s for s in eval_scripts)
+	assert marked_by_id == {}
 	hidden.get_bounding_box.assert_awaited_once_with()
 	visible.get_bounding_box.assert_awaited_once_with()
 
@@ -161,9 +176,14 @@ def test_wait_for_page_load_waits_for_navigation_transition_and_raises_on_timeou
 	)
 	token = asyncio.run(capture_navigation_token(page))
 	assert isinstance(token, str)
+	assert len(token) == 32
+	token_eval_call = page.evaluate.await_args_list[0]
+	assert 'window.__wfNavToken = token' in token_eval_call.args[0]
+	assert token_eval_call.args[1] == token
 
 	asyncio.run(wait_for_page_load(page, timeout_ms=500, previous_nav_token=token, navigation_start_timeout_ms=200))
 	assert page.evaluate.await_count == 5
+	assert page.evaluate.await_args_list[1].args[1] == token
 
 	timeout_page = AsyncMock(spec=CDPPage)
 	timeout_page.evaluate = AsyncMock(return_value='loading')
